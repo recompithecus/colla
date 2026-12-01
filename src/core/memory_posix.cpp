@@ -417,16 +417,23 @@ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, siz
     shm_unlink(full_path.c_str());
     return kFileMappingHandleInvalid;
   }
+
+  // The mapping is private to this process and all views are created from the
+  // descriptor below, so it never needs to be reopened by name. Unlink it now
+  // while keeping the descriptor alive. This lets the kernel reclaim the
+  // object after an abort or hard exit instead of leaving multi-gigabyte sparse
+  // xenia_memory_* objects resident in /dev/shm.
+  if (shm_unlink(full_path.c_str()) != 0) {
+    close(ret);
+    return kFileMappingHandleInvalid;
+  }
   return static_cast<FileMappingHandle>(ret);
 #endif
 }
 
 void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {
+  static_cast<void>(path);
   close(static_cast<int>(handle));
-#if !REX_PLATFORM_ANDROID
-  auto full_path = MakeShmName(path);
-  shm_unlink(full_path.c_str());
-#endif
 }
 
 void* MapFileView(FileMappingHandle handle, void* base_address, size_t length, PageAccess access,
