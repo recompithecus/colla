@@ -12,6 +12,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include <rex/platform.h>
@@ -53,6 +54,9 @@ class GTKWindow : public Window {
   void RequestPaintImpl() override;
 
  private:
+  static gboolean PaintSourceFunc(gpointer data);
+  void CancelPendingPaint();
+
   void UpdateDpi(WindowDestructionReceiver* destruction_receiver = nullptr);
   void HandleSizeUpdate(WindowDestructionReceiver& destruction_receiver);
   // For updating multiple factors that may influence the window size at once,
@@ -76,6 +80,11 @@ class GTKWindow : public Window {
   static gboolean DrawingAreaEventHandlerThunk(GtkWidget* widget, GdkEvent* event,
                                                gpointer user_data);
   static gboolean DrawHandler(GtkWidget* widget, cairo_t* cr, gpointer data);
+
+  // RequestPaint may run on the GPU thread. The source ID is shared with
+  // the UI callback; widget access and source cancellation stay on the UI thread.
+  std::mutex paint_source_mutex_;
+  guint paint_source_ = 0;
 
   // Non-owning (initially floating) references to the widgets.
   GtkWidget* window_ = nullptr;
