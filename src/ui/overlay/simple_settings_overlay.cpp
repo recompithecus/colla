@@ -38,7 +38,7 @@ namespace {
 constexpr std::array<int32_t, 3> kResolutionScales = {1, 2, 3};
 constexpr std::array<const char*, 3> kResolutionLabels = {"720p (1x)", "1440p (2x)",
                                                           "2160p (3x)"};
-constexpr std::array<const char*, 2> kAspectRatioLabels = {"16:9", "21:9 (Experimental)"};
+constexpr std::array<const char*, 2> kAspectRatioLabels = {"16:9", "Match Display (Experimental)"};
 constexpr std::array<double, 6> kFrameCapRates = {60.0, 90.0, 120.0, 144.0, 165.0, 240.0};
 constexpr std::array<const char*, 7> kFrameCapLabels = {"Unlimited", "60 FPS",  "90 FPS",
                                                         "120 FPS",   "144 FPS", "165 FPS",
@@ -233,8 +233,8 @@ std::vector<std::string_view> GetSimpleSettingsCvars() {
   if (HasCvar("gpu_backend") && HasCvar("d3d12_adapter") && HasCvar("vulkan_device")) {
     cvars.push_back("gpu_backend");
   }
-  if (HasCvar("skate3_ultrawide")) {
-    cvars.push_back("skate3_ultrawide");
+  if (HasCvar("skate3_match_display")) {
+    cvars.push_back("skate3_match_display");
   }
   if (HasCvar("skate3_field_of_view")) {
     cvars.push_back("skate3_field_of_view");
@@ -1015,7 +1015,7 @@ void SimpleSettingsDialog::LoadSettingsFromCvars() {
   resolution_scale_index_ = ResolutionIndexFromCvar();
   frame_cap_index_ = FrameCapIndexFromCvar();
   aspect_ratio_index_ =
-      HasCvar("skate3_ultrawide") && rex::cvar::Query<bool>("skate3_ultrawide") ? 1 : 0;
+      HasCvar("skate3_match_display") && rex::cvar::Query<bool>("skate3_match_display") ? 1 : 0;
   msaa_index_ = MsaaIndexFromCvar();
   shadow_quality_index_ = ShadowQualityIndexFromCvar();
   static_shadow_res_index_ = StaticShadowResIndexFromCvar();
@@ -1065,8 +1065,8 @@ bool SimpleSettingsDialog::HasSettingsChanges() const {
          device_index_ != DeviceIndexFromCvar(device_list_) ||
          resolution_scale_index_ != ResolutionIndexFromCvar() ||
          frame_cap_index_ != FrameCapIndexFromCvar() ||
-         (HasCvar("skate3_ultrawide") &&
-          (aspect_ratio_index_ != 0) != rex::cvar::Query<bool>("skate3_ultrawide")) ||
+         (HasCvar("skate3_match_display") &&
+          (aspect_ratio_index_ != 0) != rex::cvar::Query<bool>("skate3_match_display")) ||
          (HasMsaaCvar() && msaa_index_ != MsaaIndexFromCvar()) ||
          (HasShadowQualityCvars() && shadow_quality_index_ != ShadowQualityIndexFromCvar()) ||
          (HasStaticShadowCvars() &&
@@ -1185,8 +1185,8 @@ void SimpleSettingsDialog::SaveVideo() {
     }
   }
   SetBoolCvar("fullscreen", fullscreen_);
-  if (HasCvar("skate3_ultrawide")) {
-    SetBoolCvar("skate3_ultrawide", aspect_ratio_index_ != 0);
+  if (HasCvar("skate3_match_display")) {
+    SetBoolCvar("skate3_match_display", aspect_ratio_index_ != 0);
   }
   if (HasFieldOfViewCvar()) {
     rex::cvar::SetFlagByName("skate3_field_of_view", std::to_string(field_of_view_));
@@ -1380,20 +1380,21 @@ void SimpleSettingsDialog::BuildRows(std::vector<RowSpec>& rows, int category) {
         };
         rows.push_back(std::move(row));
       }
-      if (HasCvar("skate3_ultrawide")) {
+      if (HasCvar("skate3_match_display")) {
         RowSpec row;
         row.kind = RowSpec::kEnum;
         row.label = "Aspect Ratio";
         row.desc =
-            "21:9 widens the world rendering for ultrawide displays. Requires "
-            "the native renderer; the emulated renderer presents 16:9.";
-        row.value_note = "21:9 is experimental";
+            "Match Display renders the world at the display's shape: wider for "
+            "ultrawide screens, taller for 4:3-like screens. Requires the native "
+            "renderer; the emulated renderer presents 16:9.";
+        row.value_note = "Match Display is experimental";
         for (const char* label : kAspectRatioLabels) {
           row.options.push_back(label);
         }
         row.index = &aspect_ratio_index_;
         row.reset = [this] {
-          aspect_ratio_index_ = CvarDefaultBool("skate3_ultrawide", false) ? 1 : 0;
+          aspect_ratio_index_ = CvarDefaultBool("skate3_match_display", false) ? 1 : 0;
         };
         rows.push_back(std::move(row));
       }
