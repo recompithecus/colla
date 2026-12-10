@@ -127,7 +127,7 @@ double GetNativeGuestOutputWideAspect() {
   return g_wide_aspect.load(std::memory_order_relaxed);
 }
 
-bool ApplyNativeGuestOutputWideAspect(uint32_t& guest_output_width, uint32_t guest_output_height,
+bool ApplyNativeGuestOutputWideAspect(uint32_t& guest_output_width, uint32_t& guest_output_height,
                                       uint32_t& display_width, uint32_t& display_height) {
   const double aspect = g_wide_aspect.load(std::memory_order_relaxed);
   if (aspect <= 0.0 || !guest_output_width || !guest_output_height ||
@@ -135,14 +135,27 @@ bool ApplyNativeGuestOutputWideAspect(uint32_t& guest_output_width, uint32_t gue
       !g_native_output_active.load(std::memory_order_relaxed)) {
     return false;
   }
-  // Even width keeps every half-resolution derived target (bloom, SSAO,
+  // Even sizes keep every half-resolution derived target (bloom, SSAO,
   // menu snapshots) an exact divide.
-  uint32_t wide_width =
-      uint32_t(std::clamp(aspect * double(guest_output_height) + 0.5, 1.0, 16384.0)) & ~1u;
-  if (wide_width <= guest_output_width) {
-    return false;
+  const double frontbuffer_aspect = double(guest_output_width) / double(guest_output_height);
+  if (aspect > frontbuffer_aspect) {
+    // Wider than the frontbuffer: keep the height, widen.
+    uint32_t wide_width =
+        uint32_t(std::clamp(aspect * double(guest_output_height) + 0.5, 1.0, 16384.0)) & ~1u;
+    if (wide_width <= guest_output_width) {
+      return false;
+    }
+    guest_output_width = wide_width;
+  } else {
+    // Taller than the frontbuffer: keep the width, so horizontal detail
+    // stays at the chosen resolution scale, and grow the height.
+    uint32_t tall_height =
+        uint32_t(std::clamp(double(guest_output_width) / aspect + 0.5, 1.0, 16384.0)) & ~1u;
+    if (tall_height <= guest_output_height) {
+      return false;
+    }
+    guest_output_height = tall_height;
   }
-  guest_output_width = wide_width;
   // The display aspect is the actual pixel aspect: the presenter maps the
   // wide image edge-to-edge on a matching window.
   display_width = guest_output_width;
